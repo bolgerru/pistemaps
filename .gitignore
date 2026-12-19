@@ -1,0 +1,8 @@
+data/raw/
+tests/cases.json
+CLAUDE.md
+HANDOFF.md
+.build/
+xtool/
+*.p8
+.design/
