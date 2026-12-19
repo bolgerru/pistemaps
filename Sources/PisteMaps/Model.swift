@@ -56,6 +56,7 @@ struct Plan {
     var startClock: Int
 }
 
+let sheetPeek: CGFloat = 230
 enum Panel: String, Identifiable { case status, settings, sos; var id: String { rawValue } }
 enum Picking { case destination, start, home, testLocation }
 
@@ -102,7 +103,7 @@ enum Picking { case destination, start, home, testLocation }
     @Published var navigating = false
     @Published var stepIndex = 0
     @Published var arrived = false
-    @Published var detent = PresentationDetent.height(190)
+    @Published var detent = PresentationDetent.height(sheetPeek)
     @Published var region = MKCoordinateRegion(center: .init(latitude: 45.505, longitude: 6.69), span: .init(latitudeDelta: 0.09, longitudeDelta: 0.09))
     @Published var camera: MapCameraPosition = .region(MKCoordinateRegion(center: .init(latitude: 45.505, longitude: 6.69), span: .init(latitudeDelta: 0.09, longitudeDelta: 0.09)))
     private var follower = Follower(lines: [])
@@ -314,7 +315,7 @@ enum Picking { case destination, start, home, testLocation }
     func clearRoute() {
         stopNavigating()
         to = nil; from = nil; plan = nil; problem = nil; selected = nil; targets = []
-        detent = .height(190)
+        detent = .height(sheetPeek)
     }
 
     func replan(show: Bool = false) {
@@ -339,7 +340,10 @@ enum Picking { case destination, start, home, testLocation }
             detent = .medium
             if let all = plan?.path.flatMap({ $0 }), let first = all.first {
                 let rect = all.reduce(MKMapRect(origin: MKMapPoint(first), size: .init())) { $0.union(MKMapRect(origin: MKMapPoint($1), size: .init())) }
-                camera = .rect(rect.insetBy(dx: -rect.width * 0.25 - 500, dy: -rect.height * 0.6 - 500))
+                // The sheet covers the lower half, so frame the route in the part of the map above it.
+                let aspect = 2.17 // screen height / width on current iPhones
+                let width = max(rect.width / 0.7, rect.height / (0.3 * aspect), 600 * MKMapPointsPerMeterAtLatitude(first.latitude))
+                camera = .rect(MKMapRect(x: rect.midX - width / 2, y: rect.midY - 0.29 * width * aspect, width: width, height: width * aspect))
             }
         }
     }
@@ -351,7 +355,7 @@ enum Picking { case destination, start, home, testLocation }
         from = nil
         follower = Follower(lines: p.edges.map { router.line($0) })
         stepIndex = 0; arrived = false; offCount = 0; navigating = true
-        detent = .height(190)
+        detent = .height(sheetPeek)
         UIApplication.shared.isIdleTimerDisabled = true
         if testMode && testPosition == nil { testPosition = follower.lines.first?.first }
         if let here = position { focus(here[0], here[1], 0.008) }

@@ -19,7 +19,8 @@ func check(_ ok: Bool, _ what: String) { if !ok { print("FAIL: \(what)"); exit(1
 
         // status rules: end-of-day "closed" must not block planning, real closures must
         let rules: StatusRules = read("Sources/PisteMaps/Resources/status.json")
-        let (lpId, osm) = rules.lumiplay.rules.first!
+        let daytime = { (ids: [Int]) in (rules.hours["\(ids[0])"]?[1] ?? "16:30") < "20:00" } // a few run into the night
+        let (lpId, osm) = rules.lumiplay.rules.first { daytime($0.value) }!
         func at(_ h: Int) -> Date { Clock.paris.date(from: DateComponents(year: 2027, month: 1, day: 12, hour: h))! }
         func lp(_ status: String, _ msg: String?, _ hour: Int) -> Bool {
             let message = msg.map { "{\"content\":\"\($0)\"}" } ?? "null"
@@ -33,7 +34,7 @@ func check(_ ok: Bool, _ what: String) { if !ok { print("FAIL: \(what)"); exit(1
         check(!lp("CLOSED", "CLOSED FOR THE DAY", 22), "closed for the day")
         check(lp("CLOSED", "THIN SNOW LAYER", 22), "snow closure persists")
         check(!lp("FORECAST", nil, 22), "forecast in the evening")
-        let (imId, imOsm) = rules.itinemap.lifts.first!
+        let (imId, imOsm) = rules.itinemap.lifts.first { daytime($0.value) }!
         func im(_ opened: Bool, _ planned: Bool, _ hour: Int) -> Bool {
             let items = try! JSONDecoder().decode([ItinemapItem].self, from: Data("[{\"id\":\(imId),\"opened\":\(opened),\"openedScheduled\":\(planned)}]".utf8))
             return conditions(rules, lumiplay: nil, lifts: Snapshot(items: items, fetched: at(hour)), tracks: nil)[imOsm[0]]!.closed

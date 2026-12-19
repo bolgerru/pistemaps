@@ -17,7 +17,7 @@ struct ContentView: View {
             }
             .sheet(isPresented: .constant(true)) {
                 BottomSheet(model: model)
-                    .presentationDetents([.height(190), .medium, .large], selection: $model.detent)
+                    .presentationDetents([.height(sheetPeek), .medium, .large], selection: $model.detent)
                     .presentationBackgroundInteraction(.enabled(upThrough: .medium))
                     .presentationDragIndicator(.visible)
                     .interactiveDismissDisabled()

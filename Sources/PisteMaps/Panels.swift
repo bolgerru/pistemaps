@@ -68,17 +68,15 @@ struct SearchCard: View {
     }
 
     var quick: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack {
-                if let h = model.home {
-                    chip("Home", "house.fill") { model.directions(to: h) }
-                } else {
-                    chip("Set home", "house") { model.picking = .home; typing = true }
-                }
-                chip("Food", "fork.knife") { model.nearest("food", "Nearest food") }
-                chip("Toilets", "toilet.fill") { model.nearest("toilets", "Nearest toilets") }
-                chip("Open / closed", "list.bullet") { model.panel = .status }
+        HStack(spacing: 8) {
+            if let h = model.home {
+                chip("Home", "house.fill") { model.directions(to: h) }
+            } else {
+                chip("Set home", "house") { model.picking = .home; typing = true }
             }
+            chip("Food", "fork.knife") { model.nearest("food", "Nearest food") }
+            chip("Toilets", "toilet.fill") { model.nearest("toilets", "Nearest toilets") }
+            chip("Status", "list.bullet") { model.panel = .status }
         }
         .listRowSeparator(.hidden)
     }
@@ -99,7 +97,11 @@ struct SearchCard: View {
     }
 
     func chip(_ text: String, _ icon: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) { Label(text, systemImage: icon) }.buttonStyle(.bordered).buttonBorderShape(.capsule)
+        Button(action: action) {
+            VStack(spacing: 4) { Image(systemName: icon).font(.title3).frame(height: 24); Text(text).font(.footnote).lineLimit(1) }
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered).buttonBorderShape(.roundedRectangle(radius: 14))
     }
 
     func row(_ p: Place, _ action: @escaping () -> Void) -> some View {
@@ -147,7 +149,7 @@ struct PlaceCard: View {
                         .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button { model.selected = nil; model.detent = .height(190) } label: { Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(.secondary) }
+                    Button { model.selected = nil; model.detent = .height(sheetPeek) } label: { Image(systemName: "xmark.circle.fill").font(.title2).foregroundStyle(.secondary) }
                         .accessibilityLabel("Close")
                 }
                 if let o = place.osm {
@@ -230,7 +232,9 @@ struct RouteCard: View {
                     }
                     Spacer()
                     if model.from == nil && !plan.edges.isEmpty {
-                        Button { model.startNavigating() } label: { Label("Go", systemImage: "location.north.fill").font(.title3.bold()).padding(.horizontal) }
+                        Button { model.startNavigating() } label: {
+                            HStack { Image(systemName: "location.north.fill"); Text("Go") }.font(.title3.bold()).padding(.horizontal)
+                        }
                             .buttonStyle(.borderedProminent).controlSize(.large)
                     }
                 }

@@ -80,8 +80,12 @@ export function build(rawFiles) {
     const lvl = LEVEL[t['piste:difficulty']] ?? 2;
     const both = kind === 'piste' && (type === 'connection' || t['piste:oneway'] === 'no');
     let s = 0;
+    const whole = len(ns.map(ll));
     for (let i = 1; i < ns.length; i++) {
-      if (i < ns.length - 1 && uses.get(ns[i]) < 2) continue;
+      // Pistes split wherever ways meet. Lifts only at a mapped mid-station: you can't step off a chair where a piste passes under it.
+      const stop = kind === 'lift' ? nodes.get(ns[i]).tags?.aerialway === 'station' : uses.get(ns[i]) >= 2;
+      if (i < ns.length - 1 && !stop) continue;
+      const first = s === 0;
       const seg = ns.slice(s, i + 1);
       s = i;
       if (seg[0] === seg[seg.length - 1]) continue;
@@ -91,8 +95,8 @@ export function build(rawFiles) {
       const [a, b] = [gi(seg[0]), gi(seg[seg.length - 1])];
       if (kind === 'lift') {
         const dur = parseDuration(t.duration);
-        const secs = Math.round(dur ? dur * (L / Math.max(L, 1)) : L / LIFT[type]); // duration tag is per whole way; segments are usually the whole lift
-        add({ ...base, from: a, to: b, kind: 'lift', lift: type, secs, wait: WAIT[type] ?? 120 });
+        const secs = Math.round(dur ? (dur * L) / whole : L / LIFT[type]); // the duration tag covers the whole way
+        add({ ...base, from: a, to: b, kind: 'lift', lift: type, secs, wait: first ? (WAIT[type] ?? 120) : 0 }); // one queue per ride
       } else {
         const secs = Math.round(L / (type === 'connection' ? 4 : PISTE_SPEED[lvl]));
         add({ ...base, from: a, to: b, kind: 'piste', diff: lvl, secs });

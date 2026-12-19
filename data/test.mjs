@@ -56,3 +56,12 @@ test('closing a lift on the route changes or blocks the route', () => {
   const r = go(a, b, { ...o, closed: new Set([lift.osm]) });
   assert.ok(r.error || !r.edges.some((e) => e.osm === lift.osm));
 });
+
+test('a lift is queued for once and cannot be left between stations', () => {
+  const queued = new Map();
+  for (const e of d.edges) if (e.kind === 'lift' && e.wait) queued.set(e.osm, (queued.get(e.osm) || 0) + 1);
+  assert.ok([...queued.values()].every((n) => n === 1));
+  const r = go(poi(/^Plagne 1800$/), poi(/^Belle Plagne$/));
+  const rides = r.steps.filter((s) => s.kind === 'lift').map((s) => s.name);
+  assert.equal(rides.filter((n) => n === '1800').length <= 1, true, rides.join(', '));
+});
