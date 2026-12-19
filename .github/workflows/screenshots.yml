@@ -1,0 +1,39 @@
+name: Screenshots
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for the simulator
+        run: |
+          brew install xcodegen
+          xcodegen
+          xcodebuild -project PisteMaps.xcodeproj -scheme PisteMaps -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO -quiet build
+      - name: Screenshot each screen
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c 'import json,sys
+          d=json.load(sys.stdin)["devices"]
+          rt=sorted((k for k in d if "iOS" in k and any("iPhone" in x["name"] for x in d[k])), key=lambda k:[int(n) for n in k.split("iOS-")[1].split("-")])[-1]
+          print(next(x["udid"] for x in d[rt] if "iPhone" in x["name"]))')
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl install "$udid" build/dd/Build/Products/Debug-iphonesimulator/PisteMaps.app
+          xcrun simctl privacy "$udid" grant location com.russe.PisteMaps
+          mkdir shots
+          i=0
+          for s in map search place route navigate status settings sos; do
+            i=$((i+1))
+            xcrun simctl launch --terminate-running-process "$udid" com.russe.PisteMaps -demo $s
+            sleep 25
+            xcrun simctl io "$udid" screenshot "shots/$i-$s.png"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots

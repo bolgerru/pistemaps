@@ -6,3 +6,6 @@ HANDOFF.md
 xtool/
 *.p8
 .design/
+build/
+*.xcodeproj/
+shots/

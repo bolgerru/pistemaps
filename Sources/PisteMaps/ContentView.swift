@@ -6,6 +6,9 @@ struct ContentView: View {
 
     var body: some View {
         MapScreen(model: model)
+            #if targetEnvironment(simulator)
+            .task { if let s = UserDefaults.standard.string(forKey: "demo") { await model.demo(s) } }
+            #endif
             .task {
                 while !Task.isCancelled {
                     await model.refresh()

@@ -1,0 +1,16 @@
+# XcodeGen project used only by the screenshot workflow on a Mac. Phone builds use Package.swift + xtool.
+name: PisteMaps
+targets:
+  PisteMaps:
+    type: application
+    platform: iOS
+    deploymentTarget: "17.0"
+    sources: [Sources/PisteMaps]
+    settings:
+      SWIFT_VERSION: "5.0"
+      PRODUCT_BUNDLE_IDENTIFIER: com.russe.PisteMaps
+    info:
+      path: build/Info.plist
+      properties:
+        UILaunchScreen: {}
+        NSLocationWhenInUseUsageDescription: Shows where you are on the piste map.
