@@ -15,7 +15,7 @@ extension Model {
         guard let start = place("Plagne 1800") else { return }
         testPosition = [start.lat, start.lon]
         focus(start.lat, start.lon, 0.03)
-        for _ in 0..<15 where updated == nil { try? await Task.sleep(for: .seconds(1)) } // closures change which routes exist
+        for _ in 0..<15 where updated == nil || refreshing { try? await Task.sleep(for: .seconds(1)) } // closures change which routes exist
         // Route screens are shown with everything open: a real closure can otherwise leave nothing to show.
         func showRoute() {
             live = [:]
