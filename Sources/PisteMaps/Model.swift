@@ -245,7 +245,7 @@ enum Picking { case destination, start, home, testLocation }
         // names that start with the query first, then lifts before pistes before the rest
         let rank = { (p: Place) in (p.name.lowercased().hasPrefix(q.lowercased()) ? 0 : 10) + (["lift": 0, "station": 1, "piste": 2][p.kind] ?? 3) }
         var seen = Set<String>()
-        return Array(hits.sorted { (rank($0), $0.name) < (rank($1), $1.name) }.filter { seen.insert("\($0.kind == "station" ? "lift" : $0.kind)\($0.name)\(router.area($0.node))").inserted }.prefix(30))
+        return Array(hits.sorted { (rank($0), $0.name) < (rank($1), $1.name) }.filter { seen.insert("\($0.kind == "station" ? "lift" : $0.kind)\($0.name.lowercased().filter { $0.isLetter || $0.isNumber })\(router.area($0.node))").inserted }.prefix(30))
     }
 
     func focus(_ lat: Double, _ lon: Double, _ span: Double = 0.012) {

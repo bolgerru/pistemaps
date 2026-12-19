@@ -16,12 +16,10 @@ extension Model {
         testPosition = [start.lat, start.lon]
         focus(start.lat, start.lon, 0.03)
         for _ in 0..<15 where updated == nil { try? await Task.sleep(for: .seconds(1)) } // closures change which routes exist
-        // whichever of these is reachable with today's closures
+        // Route screens are shown with everything open: a real closure can otherwise leave nothing to show.
         func showRoute() {
-            for name in ["Belle Plagne", "Plagne Soleil", "Plagne Centre", "Aime-la-Plagne"] {
-                if let end = place(name) { directions(to: end) }
-                if plan?.steps.isEmpty == false { return }
-            }
+            live = [:]
+            if let end = place("Belle Plagne") { directions(to: end) }
         }
         switch screen {
         case "search": query = "plagne"; detent = .large
