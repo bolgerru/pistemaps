@@ -121,7 +121,15 @@ final class Router {
             let hard = p.filter { $0.kind == "piste" && ($0.diff ?? 2) > o.skill }.map { $0.name.isEmpty ? "unnamed" : $0.name }.filter { seen.insert($0).inserted }
             return .fail("Only possible via a harder piste: " + hard.joined(separator: ", "))
         }
-        return .fail("Route blocked by closed lifts or pistes, or no connection found.")
+        // Would it work with everything open? Then say what is shut, so it can be checked or overridden.
+        var open = o
+        open.closed = []
+        if let (_, p) = run(starts, t, open, false) {
+            var seen = Set<String>()
+            let shut = p.filter { o.closed.contains($0.osm) }.map { $0.name.isEmpty ? "an unnamed \($0.kind)" : $0.name }.filter { seen.insert($0).inserted }
+            return .fail("No open way there. Closed on the direct route: " + shut.joined(separator: ", "))
+        }
+        return .fail("No connection found.")
     }
 
     func steps(_ path: [Edge]) -> [Step] {

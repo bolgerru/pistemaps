@@ -55,6 +55,11 @@ func check(_ ok: Bool, _ what: String) { if !ok { print("FAIL: \(what)"); exit(1
         let mid = piste.coords![piste.coords!.count / 2]
         check(router.starts(lat: mid[0], lon: mid[1]).contains { $0.0 == piste.to }, "start on piste")
         check(!router.lateLifts(edges, clock: 16 * 60 + 25, hours: rules.hours).isEmpty || !edges.contains { $0.kind == "lift" }, "last lift warning")
+        // standing at a lift base where a piste also starts must still allow taking the lift
+        func poi(_ n: String) -> Poi { resort.pois.first { $0.name == n }! }
+        let a = poi("Plagne 1800"), b = poi("Belle Plagne"), o = Options(skill: 2, pass: "both", closed: [])
+        let gps = resort.nodes[a.node]
+        if case .fail(let m) = router.route(starts: router.starts(lat: gps[0], lon: gps[1]), targets: [b.node], o) { check(false, "from the Plagne 1800 GPS position: \(m)") }
         print("following ok")
     }
 }
