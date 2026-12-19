@@ -200,6 +200,36 @@ struct StepRow: View {
     }
 }
 
+struct ChoiceCard: View {
+    let choice: Choice
+    let selected: Bool
+
+    var body: some View {
+        let shares = choice.piste.map { choice.skied > 0 ? $0 / choice.skied : 0 }
+        let split = shares.enumerated().filter { $0.element >= 0.005 }
+        VStack(alignment: .leading, spacing: 4) {
+            Text(choice.label).font(.subheadline.bold())
+            Text("\(max(1, Int(choice.total / 60))) min · \(String(format: "%.1f", choice.metres / 1000)) km").monospacedDigit()
+            Text("\(choice.lifts) \(choice.lifts == 1 ? "lift" : "lifts") · \(String(format: "%.1f", choice.skied / 1000)) km skiing").font(.caption).foregroundStyle(.secondary)
+            GeometryReader { g in
+                HStack(spacing: 0) {
+                    ForEach(split, id: \.offset) { pisteColors[$0.offset].frame(width: g.size.width * $0.element) }
+                }
+            }
+            .frame(height: 8).clipShape(Capsule())
+            Text(split.map { "\(pisteNames[$0.offset]) \(Int(($0.element * 100).rounded()))%" }.joined(separator: " · "))
+                .font(.caption2).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true)
+        }
+        .padding(10)
+        .frame(width: 190, alignment: .leading)
+        .background(.background, in: RoundedRectangle(cornerRadius: 14))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(selected ? Color.accentColor : .gray.opacity(0.3), lineWidth: selected ? 3 : 1))
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
 struct RouteCard: View {
     @ObservedObject var model: Model
 
@@ -225,9 +255,22 @@ struct RouteCard: View {
                 Label(e, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
             }
             if let plan = model.plan {
+                if model.plans.count > 1 {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(Array(model.plans.enumerated()), id: \.offset) { i, p in
+                                Button { model.choose(i) } label: { ChoiceCard(choice: p.choice, selected: i == model.picked) }
+                            }
+                        }
+                    }
+                    .buttonStyle(.plain)
+                    .listRowSeparator(.hidden)
+                } else {
+                    ChoiceCard(choice: plan.choice, selected: true)
+                }
                 HStack {
                     VStack(alignment: .leading) {
-                        Text("\(max(1, Int(plan.total / 60))) min").font(.largeTitle.bold()).monospacedDigit()
+                        Text("\(max(1, Int(plan.total / 60))) min").font(.title.bold()).monospacedDigit()
                         Text("Leave \(Clock.label(plan.startClock)), arrive \(Clock.label(plan.startClock + Int(plan.total / 60)))").font(.footnote).foregroundStyle(.secondary)
                     }
                     Spacer()

@@ -4,6 +4,7 @@ A turn-by-turn map for skiing Paradiski (La Plagne, Les Arcs) and Les 3 Vallées
 
 ## What it does
 - Routes over lifts and pistes from your position or any place, limited to your ski level and pass.
+- Offers several routes, each with time, distance, number of lifts and the split by piste colour.
 - Live open/closed lifts and pistes, opening hours, grooming and queue times where the resort publishes them.
 - Follow-along navigation that re-routes when you leave the route, and warns when a lift will be shut before you get there.
 - Nearest food and toilets, a "take me home" button, emergency screen with 112 and ski patrol.

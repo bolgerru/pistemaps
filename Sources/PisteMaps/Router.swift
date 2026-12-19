@@ -28,6 +28,19 @@ struct Step: Identifiable {
 }
 enum RouteResult { case ok(total: Double, edges: [Edge], steps: [Step]); case fail(String) }
 
+// One way of getting there, with the numbers used to compare it.
+struct Choice {
+    var label: String
+    let total: Double // seconds
+    let edges: [Edge]
+    let steps: [Step]
+    let metres: Double
+    let lifts: Int
+    let piste: [Double] // metres skied on green, blue, red, black
+    var skied: Double { piste.reduce(0, +) }
+    var hard: Double { piste[2] + piste[3] }
+}
+
 // Port of data/route.mjs: keep the two in step.
 final class Router {
     let r: Resort
@@ -92,7 +105,7 @@ final class Router {
         return true
     }
 
-    func run(_ starts: [(Int, Double)], _ targets: Set<Int>, _ o: Options, _ relax: Bool) -> (Double, [Edge])? {
+    func run(_ starts: [(Int, Double)], _ targets: Set<Int>, _ o: Options, _ relax: Bool, _ cost: (Edge) -> Double = { Double($0.secs + ($0.wait ?? 0)) }) -> (Double, [Edge])? {
         var d = [Int: Double](), prev = [Int: Edge](), h = Heap()
         for s in starts where s.1 < (d[s.0] ?? .infinity) { d[s.0] = s.1; h.push((s.1, s.0)) }
         while !h.isEmpty {
@@ -104,7 +117,7 @@ final class Router {
                 return (c, path.reversed())
             }
             for e in adj[u] where allowed(e, o, relax) {
-                let nc = c + Double(e.secs + (e.wait ?? 0))
+                let nc = c + cost(e)
                 if nc < (d[e.to] ?? .infinity) { d[e.to] = nc; prev[e.to] = e; h.push((nc, e.to)) }
             }
         }
@@ -130,6 +143,51 @@ final class Router {
             return .fail("No open way there. Closed on the direct route: " + shut.joined(separator: ", "))
         }
         return .fail("No connection found.")
+    }
+
+    func length(_ e: Edge) -> Double {
+        let l = line(e)
+        return zip(l, l.dropFirst()).reduce(0) { $0 + Router.dist($1.0, $1.1) }
+    }
+
+    private func choice(_ label: String, _ starts: [(Int, Double)], _ path: [Edge]) -> Choice {
+        var metres = 0.0, piste = [0.0, 0, 0, 0]
+        for e in path {
+            let m = length(e)
+            metres += m
+            if e.kind == "piste" { piste[min(e.diff ?? 2, 3)] += m }
+        }
+        let lead = path.first.flatMap { f in starts.filter { $0.0 == f.from }.map(\.1).min() } ?? 0
+        let total = lead + path.reduce(0.0) { $0 + Double($1.secs + ($1.wait ?? 0)) }
+        let steps = steps(path)
+        return Choice(label: label, total: total, edges: path, steps: steps, metres: metres,
+                      lifts: steps.filter { $0.kind == "lift" }.count, piste: piste)
+    }
+
+    // The fastest route plus different ones worth offering. Empty if there is no route (route() says why).
+    func choices(starts: [(Int, Double)], targets: [Int], _ o: Options) -> [Choice] {
+        guard case .ok(let t, let best, _) = route(starts: starts, targets: targets, o) else { return [] }
+        var first = choice("Fastest", starts, best)
+        if best.isEmpty { return [first] }
+        let end: Set<Int> = [best[best.count - 1].to] // "nearest toilets": compare ways to the same one
+        let time = { (e: Edge) in Double(e.secs + (e.wait ?? 0)) }
+        let used = Set(best.filter { $0.kind != "walk" }.map(\.id))
+        let weights: [(Edge) -> Double] = [
+            { time($0) + (($0.wait ?? 0) > 0 ? 1200 : 0) },                                     // fewer lifts
+            { time($0) * ($0.kind == "piste" ? [1.0, 1, 4, 10][min($0.diff ?? 2, 3)] : 1) },   // gentler
+            { time($0) * (used.contains($0.id) ? 1.8 : 1) },                                    // somewhere else
+        ]
+        first.label = "Fastest"
+        var out = [first]
+        for w in weights {
+            guard let (_, p) = run(starts, end, o, false, w) else { continue }
+            var c = choice("Another way", starts, p)
+            if c.total > t * 2.5 || out.contains(where: { $0.edges.map(\.id) == p.map(\.id) }) { continue }
+            if c.lifts < out.map(\.lifts).min()! { c.label = "Fewest lifts" }
+            else if c.hard < out.map(\.hard).min()! - 100 { c.label = "Easiest" }
+            out.append(c)
+        }
+        return out
     }
 
     func steps(_ path: [Edge]) -> [Step] {

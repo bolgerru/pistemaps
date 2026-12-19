@@ -61,6 +61,14 @@ func check(_ ok: Bool, _ what: String) { if !ok { print("FAIL: \(what)"); exit(1
         let a = poi("Plagne 1800"), b = poi("Belle Plagne"), o = Options(skill: 2, pass: "both", closed: [])
         let gps = resort.nodes[a.node]
         if case .fail(let m) = router.route(starts: router.starts(lat: gps[0], lon: gps[1]), targets: [b.node], o) { check(false, "from the Plagne 1800 GPS position: \(m)") }
+        let ch = router.choices(starts: router.starts(lat: gps[0], lon: gps[1]), targets: [b.node], o)
+        check(ch.count > 1, "more than one route choice")
+        check(Set(ch.map { $0.edges.map(\.id) }).count == ch.count, "choices differ")
+        for c in ch {
+            check(c.edges.allSatisfy { $0.kind != "piste" || ($0.diff ?? 2) <= o.skill }, "choice stays within level")
+            check(c.skied > 0 && c.skied <= c.metres && c.lifts > 0, "choice numbers")
+            print("  \(c.label): \(Int(c.total / 60)) min, \(Int(c.metres)) m, \(c.lifts) lifts, piste \(c.piste.map { Int($0) })")
+        }
         print("following ok")
     }
 }

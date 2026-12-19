@@ -48,9 +48,10 @@ struct MapLine: Identifiable {
 }
 
 struct Plan {
-    var total: Double
-    var edges: [Edge]
-    var steps: [Step]
+    var choice: Choice
+    var total: Double { choice.total }
+    var edges: [Edge] { choice.edges }
+    var steps: [Step] { choice.steps }
     var path: [[CLLocationCoordinate2D]]
     var warnings: [String]
     var startClock: Int
@@ -98,7 +99,9 @@ enum Picking { case destination, start, home, testLocation }
     @Published var from: Place? // nil = my location
     @Published var to: Place?
     @Published var targets: [Int] = [] // more than one for "nearest toilet"
-    @Published var plan: Plan?
+    @Published var plans: [Plan] = []
+    @Published var picked = 0
+    var plan: Plan? { plans.indices.contains(picked) ? plans[picked] : nil }
     @Published var problem: String?
     @Published var navigating = false
     @Published var stepIndex = 0
@@ -258,7 +261,7 @@ enum Picking { case destination, start, home, testLocation }
         switch picking {
         case .destination:
             selected = p
-            plan = nil; problem = nil; to = nil
+            plans = []; problem = nil; to = nil
             focus(p.lat, p.lon)
             detent = .medium
         case .start:
@@ -291,13 +294,14 @@ enum Picking { case destination, start, home, testLocation }
             selected = nil
             return
         }
-        plan = nil; problem = nil; to = nil; query = ""
+        plans = []; problem = nil; to = nil; query = ""
         detent = .medium
     }
 
     // MARK: routing
 
     func directions(to p: Place) {
+        plans = []
         to = p; targets = [p.node]; selected = nil; picking = .destination
         recents = Array(([p] + recents.filter { $0.id != p.id }).prefix(6))
         replan(show: true)
@@ -308,36 +312,47 @@ enum Picking { case destination, start, home, testLocation }
         let kinds = kind == "food" ? ["restaurant", "bar", "cafe"] : [kind]
         let found = places.filter { kinds.contains($0.kind) }
         to = Place(name: label, kind: kinds[0], lat: 0, lon: 0, node: -1)
-        targets = found.map(\.node); selected = nil
+        targets = found.map(\.node); selected = nil; plans = []
         replan(show: true)
     }
 
     func clearRoute() {
         stopNavigating()
-        to = nil; from = nil; plan = nil; problem = nil; selected = nil; targets = []
+        to = nil; from = nil; plans = []; problem = nil; selected = nil; targets = []
         detent = .height(sheetPeek)
     }
 
     func replan(show: Bool = false) {
         guard let dest = to else { return }
-        plan = nil; problem = nil
+        let wanted = plan?.choice.label // a re-plan keeps the kind of route you chose
+        plans = []; problem = nil
         let starts: [(Int, Double)]
         if let f = from { starts = [(f.node, 0)] }
         else if let p = position { starts = router.starts(lat: p[0], lon: p[1]) }
         else { problem = testMode ? "Set your test location first." : "Waiting for GPS. Or choose a start point."; detent = .medium; return }
-        switch router.route(starts: starts, targets: targets, Options(skill: skill, pass: pass, closed: closedNow)) {
-        case .fail(let m): problem = m
-        case .ok(let total, let edges, let steps):
+        let options = Options(skill: skill, pass: pass, closed: closedNow)
+        let found = router.choices(starts: starts, targets: targets, options)
+        if found.isEmpty {
+            if case .fail(let m) = router.route(starts: starts, targets: targets, options) { problem = m }
+        } else {
             // "Nearest ..." results get the real name of the place reached.
-            if dest.node == -1, let end = edges.last?.to ?? starts.first?.0,
+            if dest.node == -1, let end = found[0].edges.last?.to ?? starts.first?.0,
                let hit = places.first(where: { $0.node == end && targets.contains($0.node) && ($0.kind == dest.kind || dest.kind == "restaurant") }) {
                 to = hit; targets = [hit.node]
             }
-            plan = Plan(total: total, edges: edges, steps: steps, path: edges.map { router.line($0).map(coord) },
-                        warnings: router.lateLifts(edges, clock: planClock, hours: rules.hours), startClock: planClock)
+            plans = found.map { c in
+                Plan(choice: c, path: c.edges.map { router.line($0).map(coord) },
+                     warnings: router.lateLifts(c.edges, clock: planClock, hours: rules.hours), startClock: planClock)
+            }
+            picked = found.firstIndex { $0.label == wanted } ?? 0
         }
         if show {
             detent = .medium
+            frameRoute()
+        }
+    }
+
+    private func frameRoute() {
             if let all = plan?.path.flatMap({ $0 }), let first = all.first {
                 let rect = all.reduce(MKMapRect(origin: MKMapPoint(first), size: .init())) { $0.union(MKMapRect(origin: MKMapPoint($1), size: .init())) }
                 // The sheet covers the lower half, so frame the route in the part of the map above it.
@@ -345,10 +360,14 @@ enum Picking { case destination, start, home, testLocation }
                 let width = max(rect.width / 0.7, rect.height / (0.3 * aspect), 600 * MKMapPointsPerMeterAtLatitude(first.latitude))
                 camera = .rect(MKMapRect(x: rect.midX - width / 2, y: rect.midY - 0.29 * width * aspect, width: width, height: width * aspect))
             }
-        }
     }
 
     // MARK: navigating
+
+    func choose(_ i: Int) {
+        picked = i
+        frameRoute()
+    }
 
     func startNavigating() {
         guard let p = plan, !p.edges.isEmpty else { return }
